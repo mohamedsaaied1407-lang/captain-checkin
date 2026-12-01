@@ -332,6 +332,15 @@
     }
     return false;
   }
+  function localMock(tr) {
+    if (tr.length < 8 || tr[tr.length - 1][0] - tr[0][0] < 8000) return false;
+    var seen = {}, distinct = 0, accMax = 0, dec = 0, iv = [], i;
+    var decs = function (x) { var s = String(x), k = s.indexOf('.'); return k < 0 || /e/i.test(s) ? 0 : s.length - k - 1; };
+    tr.forEach(function (p) { var k = p[1] + ',' + p[2]; if (!seen[k]) { seen[k] = 1; distinct++; } accMax = Math.max(accMax, p[3] > 0 ? p[3] : 999); dec = Math.max(dec, decs(p[1]), decs(p[2])); });
+    for (i = 1; i < tr.length; i++) iv.push(tr[i][0] - tr[i - 1][0]);
+    var mean = iv.reduce(function (s, x) { return s + x; }, 0) / iv.length, sd = Math.sqrt(iv.reduce(function (s, x) { return s + (x - mean) * (x - mean); }, 0) / iv.length);
+    return [distinct <= 2, accMax <= 3, sd < 15, dec >= 12].filter(Boolean).length >= 3;
+  }
   function dist(a, b, c, d) {
     var r = 6371000, t = Math.PI / 180, x = (c - a) * t, y = (d - b) * t, q = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * t) * Math.cos(c * t) * Math.sin(y / 2) * Math.sin(y / 2);
     return 2 * r * Math.asin(Math.sqrt(q));
@@ -411,6 +420,7 @@
   function finishLoc() {
     stopLoc();
     if (!fixes.length) return locFail('لم تصل أي قراءة موقع. اخرج لمكان مفتوح وأعد الفحص');
+    if (localMock(track)) return locFail('قراءات الموقع غير طبيعية (ثابتة تماماً بدقة مثالية). أوقف أي تطبيق موقع وهمي ثم أعد الفحص');
     if (localConflict(track)) return locFail('قراءات الموقع متضاربة: جهازك يرسل مكانين مختلفين. أوقف أي تطبيق موقع وهمي ثم أعد الفحص');
     var now = Date.now(), recent = fixes.filter(function (p) { return now - p.timestamp < 10000; });
     if (!recent.length) return locFail('قراءة الموقع قديمة. أعد الفحص');
