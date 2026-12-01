@@ -61,13 +61,16 @@ async function finish(){
   // الحكم: نفس منطق السيرفر (تضارب القراءات) + إشارات ضعيفة
   var sig=[],conf=null,srt=fixes.slice().sort(function(x,y){return x.t-y.t});
   for(var k=1;k<srt.length;k++){var d=hav(srt[k-1].lat,srt[k-1].lng,srt[k].lat,srt[k].lng),sp=d/Math.max(0.5,(srt[k].t-srt[k-1].t)/1000);if(d>300&&sp>70){conf={jumpM:Math.round(d),speed:Math.round(sp)};break}}
+  var seenC={},ds=0,accMax=0,dec=0;fixes.forEach(function(f){var k=f.lat+','+f.lng;if(!seenC[k]){seenC[k]=1;ds++}accMax=Math.max(accMax,f.acc>0?f.acc:999);[f.lat,f.lng].forEach(function(x){var s=String(x),i=s.indexOf('.');if(i>=0&&!/e/i.test(s))dec=Math.max(dec,s.length-i-1)})});
+  var mockScore=[ds<=2,accMax<=3,o.gps.intervalMs.sd<15,dec>=12].filter(Boolean).length,mockHit=fixes.length>=8&&mockScore>=3;
+  if(mockHit&&!conf)conf={jumpM:0,speed:0,mock:true};
   if(o.gps.altNull+o.gps.altZero===fixes.length)sig.push('بدون ارتفاع GPS');
   if(o.gps.acc.min<3&&o.gps.acc.max>30)sig.push('تذبذب غير طبيعي في الدقة ('+o.gps.acc.min+' إلى '+o.gps.acc.max+' م)');
   else if(o.gps.acc.min<3)sig.push('دقة مثالية غير طبيعية ('+o.gps.acc.min+' م)');
   if(o.gps.distinctLatLng===1&&fixes.length>3)sig.push('إحداثيات ثابتة تماماً بدون أي اهتزاز');
   if(o.gps.intervalMs.sd<5&&iv.length>4)sig.push('توقيت القراءات منتظم بشكل غير طبيعي');
   o.verdict=conf?{reject:true,reason:'تضارب قراءات: قفزة '+conf.jumpM+' م بسرعة '+conf.speed+' م/ث'}:{reject:false,signals:sig};
-  var vtxt=conf?'❌ النظام كان هيرفض البصمة: قراءات متضاربة (قفزة '+conf.jumpM+' م)':(sig.length?'⚠️ النظام كان هيقبلها، لكن فيها إشارات اشتباه: '+sig.join(' | '):'✅ النظام كان هيقبلها بدون أي اشتباه');
+  var vtxt=conf?(conf.mock?'❌ النظام كان هيرفض البصمة: نمط موقع وهمي (إحداثيات متجمدة بدقة مثالية، '+mockScore+' من 4 علامات)':'❌ النظام كان هيرفض البصمة: قراءات متضاربة (قفزة '+conf.jumpM+' م)'):(sig.length?'⚠️ النظام كان هيقبلها، لكن فيها إشارات اشتباه: '+sig.join(' | '):'✅ النظام كان هيقبلها بدون أي اشتباه');
   var s=JSON.stringify(o,null,1);$('out').textContent=s;$('cp').style.display='block';$('st').textContent=vtxt+'  —  اضغط "نسخ النتيجة" وابعتها.';
 }
 $('cp').onclick=function(){var t=$('out').textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){$('st').textContent='تم النسخ'},function(){var r=document.createRange();r.selectNodeContents($('out'));var s=getSelection();s.removeAllRanges();s.addRange(r);$('st').textContent='حدّد النص وانسخه يدوياً'})};
