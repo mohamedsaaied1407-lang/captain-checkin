@@ -258,7 +258,7 @@
       $('sLoc').textContent = s.locations.join(' / ');
     }
     if (s.mode === 'OPEN' && s.location) { $('lLoc').textContent = 'موقع الحضور'; $('sLoc').textContent = s.location; }
-    if (s.mode === 'CAN_CHECKIN') { setChip('جاهز للحضور', 'warn'); $('bIn').classList.remove('hidden'); $('homeMsg').textContent = 'التأخير يُحتسب بعد ' + s.graceMin + ' دقيقة من بداية الشفت'; }
+    if (s.mode === 'CAN_CHECKIN') { setChip('جاهز للحضور', 'warn'); $('bIn').classList.remove('hidden'); $('homeMsg').textContent = (s.branchChange ? s.branchChange + ' — ' : '') + 'التأخير يُحتسب بعد ' + s.graceMin + ' دقيقة من بداية الشفت'; }
     else if (s.mode === 'OPEN') {
       setChip(s.late > 0 ? 'حاضر (متأخر ' + s.late + ' د)' : 'حاضر', s.late > 0 ? 'warn' : 'ok');
       $('rIn').classList.remove('hidden'); $('sIn').textContent = t12(s.checkInTime);
