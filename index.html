@@ -86,6 +86,7 @@
     <button id="tReq">طلباتي</button>
     <button id="tSch">جدولي</button>
     <button id="tSum">ملخصي</button>
+    <button id="tGuide">تعليمات</button>
   </div>
 
   <section id="home">
@@ -104,6 +105,7 @@
     </div>
     <div class="card">
       <div class="msg" id="homeMsg"></div>
+      <div class="small" id="homeHint" style="margin:0 0 8px"></div>
       <button class="btn green hidden" id="bIn">تسجيل الحضور</button>
       <button class="btn dark hidden" id="bProof">إرسال إثبات تواجد</button>
       <button class="btn hidden" id="bOut">تسجيل الانصراف</button>
@@ -112,6 +114,11 @@
 
   <section id="sch" class="hidden">
     <div class="card"><b>جدول شغلي</b><div class="small" id="schNote" style="margin:4px 0 8px"></div><div id="schDays">جاري التحميل...</div></div>
+  </section>
+
+  <section id="guide" class="hidden">
+    <div class="card"><b>تعليمات الحضور والانصراف</b><div class="small" style="margin-top:4px">دوس على أي عنوان عشان تشوف التفاصيل</div></div>
+    <div id="guideList"></div>
   </section>
 
   <section id="sum" class="hidden">
@@ -161,6 +168,7 @@
   <video id="video" autoplay playsinline muted></video>
   <div class="bar">
     <div id="camTitle" style="font-weight:700;line-height:1.7">التقط صورتك</div>
+    <div id="camHint" style="font-size:13px;line-height:1.6;opacity:.9;margin-bottom:6px"></div>
     <button class="btn" id="bShot">التقط الصورة</button>
     <button class="btn ghost" id="bCancel">إلغاء</button>
   </div>
@@ -180,6 +188,7 @@
       <div class="gps"><span class="dot" id="gpsDot"></span><span id="gpsTxt">جاري تحديد الموقع...</span></div>
       <div class="prog"><i id="locProg"></i></div>
     </div>
+    <div class="small" id="locHint" style="margin:6px 0"></div>
     <div class="msg" id="locMsg" style="color:var(--bad);font-weight:700"></div>
     <button class="btn" id="bLoc">ابدأ فحص الموقع</button>
     <button class="btn ghost" id="bLocCancel">إلغاء</button>
@@ -270,6 +279,8 @@
     }
     else if (s.mode === 'DONE') setChip('تم', 'ok');
     else setChip('لا يوجد شفت', 'mute');
+    var hn = s.hints || {};
+    $('homeHint').textContent = s.pending ? '' : (s.mode === 'CAN_CHECKIN' ? hn.IN : s.mode === 'OPEN' ? [hn.PROOF, hn.OUT].filter(Boolean).join(' — ') : '') || '';
 
     var pc = $('pendCard'), pend = s.pending;
     pc.classList.toggle('hidden', !pend);
@@ -360,6 +371,7 @@
     navigator.mediaDevices.getUserMedia({ video: { facingMode: st.facing === 'user' ? 'user' : { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false }).then(function (s) {
       stream = s; var v = $('video'); v.srcObject = s; v.style.transform = st.facing === 'user' ? 'scaleX(-1)' : 'none';
       $('camTitle').textContent = 'الخطوة ' + (stage + 1) + ' من ' + total + ': ' + st.title;
+      $('camHint').textContent = (state && state.hints && state.hints[st.facing === 'user' ? 'PHOTO_FRONT' : 'PHOTO_REAR']) || '';
       $('loc').style.display = 'none'; $('cam').style.display = 'flex';
     }).catch(function (e) {
       var n = (e && e.name) || 'Error', why = {
@@ -392,7 +404,7 @@
     if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
     $('video').srcObject = null; $('cam').style.display = 'none';
     $('locTitle').textContent = 'الخطوة ' + (sts.length + 1) + ' من ' + (sts.length + 1) + ': تأكيد الموقع';
-    resetLoc(); $('loc').style.display = 'block';
+    resetLoc(); $('locHint').textContent = (state && state.hints && state.hints.LOCATION) || ''; $('loc').style.display = 'block';
   }
 
   // الخطوة 2: فحص الموقع لمدة LOC_SECS ثانية
@@ -592,7 +604,9 @@
   $('bLocCancel').onclick = function () { if (!busy) stopMedia(); };
   $('bCancel').onclick = function () { if (!busy) stopMedia(); };
   function showTab(name) {
-    ['home', 'req', 'sch', 'sum'].forEach(function (t) { $(t).classList.toggle('hidden', t !== name); });
+    ['home', 'req', 'sch', 'sum', 'guide'].forEach(function (t) { $(t).classList.toggle('hidden', t !== name); });
+    $('tGuide').className = name === 'guide' ? 'on' : '';
+    if (name === 'guide') renderGuide();
     $('tHome').className = name === 'home' ? 'on' : ''; $('tReq').className = name === 'req' ? 'on' : ''; $('tSch').className = name === 'sch' ? 'on' : ''; $('tSum').className = name === 'sum' ? 'on' : '';
     if (name === 'sch') loadSchedule();
     if (name === 'req') loadMine();
@@ -602,6 +616,18 @@
   $('tReq').onclick = function () { showTab('req'); };
   $('tSch').onclick = function () { showTab('sch'); };
   $('tSum').onclick = function () { showTab('sum'); };
+  $('tGuide').onclick = function () { showTab('guide'); };
+  function renderGuide() {
+    var box = $('guideList'), g = (state && state.guide) || [];
+    box.textContent = '';
+    if (!g.length) { var e = document.createElement('div'); e.className = 'card small'; e.textContent = 'لا توجد تعليمات حالياً'; box.appendChild(e); return; }
+    g.forEach(function (x, i) {
+      var d = document.createElement('details'); d.className = 'card'; if (i === 0) d.open = true;
+      var s = document.createElement('summary'); s.style.cssText = 'font-weight:700;cursor:pointer'; s.textContent = x.title;
+      var p = document.createElement('div'); p.style.cssText = 'margin-top:8px;line-height:1.9;font-size:14px;white-space:pre-line'; p.textContent = x.text;
+      d.appendChild(s); d.appendChild(p); box.appendChild(d);
+    });
+  }
   $('sCycle').onchange = function () { loadSummary($('sCycle').value); };
   $('bPerm').onclick = function () { send($('bPerm'), 'requestPermission', $('pType').value, $('pDate').value); };
   $('bLeave').onclick = function () { send($('bLeave'), 'requestLeave', { from: $('lFrom').value, to: $('lTo').value, reason: $('lReason').value }); };
